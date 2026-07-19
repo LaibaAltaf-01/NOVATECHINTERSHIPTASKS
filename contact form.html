@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Get in Touch — Contact</title>
+<meta name="description" content="Send a message — a simple, validated contact form.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --desk: #384A48;
+    --desk-2: #2C3B39;
+    --paper: #F1E7D2;
+    --paper-2: #E9DCC0;
+    --ink: #292420;
+    --ink-soft: rgba(41,36,32,0.6);
+    --ink-faint: rgba(41,36,32,0.35);
+    --air-red: #B5423C;
+    --air-blue: #34517D;
+    --stamp: #8A6A3D;
+    --error: #A8342A;
+    --ok: #3E6B4F;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    background:
+      radial-gradient(circle at 15% 10%, rgba(255,255,255,0.04), transparent 40%),
+      radial-gradient(circle at 85% 90%, rgba(255,255,255,0.03), transparent 45%),
+      linear-gradient(160deg, var(--desk), var(--desk-2));
+    font-family: 'Inter', sans-serif;
+    color: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px 16px;
+  }
+
+  .card {
+    position: relative;
+    width: 100%;
+    max-width: 480px;
+    background: var(--paper);
+    box-shadow: 0 30px 70px rgba(0,0,0,0.4);
+    opacity: 0;
+    animation: cardIn .6s ease forwards .1s;
+  }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(14px) scale(.98); }
+    to { opacity: 1; transform: none; }
+  }
+
+  .stripe-border {
+    height: 10px;
+    background: repeating-linear-gradient(
+      -45deg,
+      var(--air-red) 0, var(--air-red) 14px,
+      var(--paper) 14px, var(--paper) 22px,
+      var(--air-blue) 22px, var(--air-blue) 36px,
+      var(--paper) 36px, var(--paper) 44px
+    );
+  }
+
+  .inner { padding: 34px 32px 30px; position: relative; }
+
+  /* ── STAMP ── */
+  .stamp {
+    position: absolute;
+    top: 26px; right: 28px;
+    width: 62px; height: 76px;
+    background: #EFE3C8;
+    border: 2px dashed var(--stamp);
+    display: flex; align-items: center; justify-content: center;
+    transform: rotate(4deg);
+    box-shadow: 0 3px 8px rgba(0,0,0,0.15);
+  }
+  .stamp svg { width: 34px; height: 34px; }
+  .stamp path, .stamp rect, .stamp circle { stroke: var(--stamp); }
+
+  /* ── POSTMARK (hidden until success) ── */
+  .postmark {
+    position: absolute; top: 20px; right: 18px;
+    width: 92px; height: 92px;
+    border-radius: 50%;
+    border: 2.5px solid var(--air-red);
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    color: var(--air-red);
+    font-family: 'Special Elite', monospace;
+    font-size: 10px;
+    line-height: 1.3;
+    text-align: center;
+    transform: rotate(-14deg) scale(0);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 5;
+    background: rgba(241,231,210,0.6);
+  }
+  .postmark::before {
+    content: '';
+    position: absolute; inset: 6px;
+    border: 1px solid var(--air-red);
+    border-radius: 50%;
+  }
+  .postmark.stamped {
+    animation: postmarkThud .5s cubic-bezier(.2,1.4,.4,1) forwards;
+  }
+  @keyframes postmarkThud {
+    0% { transform: rotate(-14deg) scale(2.4); opacity: 0; }
+    60% { transform: rotate(-14deg) scale(0.92); opacity: 1; }
+    100% { transform: rotate(-14deg) scale(1); opacity: 1; }
+  }
+
+  .eyebrow {
+    font-family: 'Special Elite', monospace;
+    font-size: 11px;
+    letter-spacing: .16em;
+    color: var(--air-blue);
+    margin-bottom: 10px;
+  }
+  h1 {
+    font-family: 'Special Elite', monospace;
+    font-weight: 400;
+    font-size: 30px;
+    margin: 0 0 8px;
+    line-height: 1.15;
+    max-width: 75%;
+  }
+  .sub {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.55;
+    margin-bottom: 22px;
+    max-width: 88%;
+  }
+
+  form { position: relative; z-index: 1; }
+
+  .field { margin-bottom: 18px; position: relative; }
+  .field label {
+    display: block;
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 10.5px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+  .field input,
+  .field textarea {
+    width: 100%;
+    background: transparent;
+    border: none;
+    border-bottom: 1.5px solid var(--ink-faint);
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    color: var(--ink);
+    padding: 6px 2px 9px;
+    outline: none;
+    transition: border-color .2s;
+    resize: none;
+  }
+  .field input::placeholder,
+  .field textarea::placeholder { color: var(--ink-faint); }
+  .field input:focus,
+  .field textarea:focus { border-color: var(--air-blue); }
+  .field.invalid input,
+  .field.invalid textarea { border-color: var(--error); }
+  .field.invalid input:focus,
+  .field.invalid textarea:focus { border-color: var(--error); }
+  .field textarea { min-height: 84px; line-height: 1.55; }
+
+  .field-error {
+    display: block;
+    font-size: 11.5px;
+    color: var(--error);
+    margin-top: 5px;
+    min-height: 14px;
+    opacity: 0;
+    transform: translateY(-3px);
+    transition: opacity .18s, transform .18s;
+  }
+  .field-error.show { opacity: 1; transform: none; }
+
+  .char-count {
+    position: absolute;
+    right: 2px; bottom: -17px;
+    font-size: 10.5px;
+    color: var(--ink-faint);
+    font-family: 'Inter', sans-serif;
+  }
+  .char-count.warn { color: var(--air-red); }
+
+  .shake { animation: shakeField .35s; }
+  @keyframes shakeField {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  .send-btn {
+    width: 100%;
+    margin-top: 10px;
+    padding: 13px 18px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    font-family: 'Special Elite', monospace;
+    font-size: 14px;
+    letter-spacing: .06em;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    transition: background .2s, transform .15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .send-btn:hover { background: #1c1815; }
+  .send-btn:active { transform: scale(.98); }
+  .send-btn:disabled { cursor: default; opacity: .75; }
+  .send-btn svg { width: 16px; height: 16px; transition: transform .4s ease, opacity .4s ease; }
+  .send-btn.flying svg { animation: planeFly .7s ease forwards; }
+  @keyframes planeFly {
+    0% { transform: translate(0,0) rotate(0deg); opacity: 1; }
+    100% { transform: translate(140px,-60px) rotate(35deg); opacity: 0; }
+  }
+
+  .form-footnote {
+    margin-top: 14px;
+    font-size: 11px;
+    color: var(--ink-faint);
+    text-align: center;
+    line-height: 1.5;
+  }
+  .error-footnote {
+    display: none;
+    color: var(--error);
+    font-weight: 600;
+  }
+  .error-footnote.show { display: block; }
+
+  /* ── SUCCESS STATE ── */
+  .success-view {
+    display: none;
+    text-align: center;
+    padding: 18px 6px 6px;
+    position: relative; z-index: 1;
+  }
+  .success-view.show { display: block; animation: cardIn .5s ease; }
+  .success-view .ok-mark {
+    width: 46px; height: 46px;
+    border-radius: 50%;
+    border: 2px solid var(--ok);
+    color: var(--ok);
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+    font-size: 20px;
+  }
+  .success-view h2 {
+    font-family: 'Special Elite', monospace;
+    font-weight: 400;
+    font-size: 22px;
+    margin: 0 0 8px;
+  }
+  .success-view p {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+    max-width: 320px;
+    margin: 0 auto 22px;
+  }
+  .send-again {
+    background: none;
+    border: 1.5px solid var(--ink);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    font-weight: 600;
+    font-size: 12.5px;
+    letter-spacing: .04em;
+    padding: 9px 18px;
+    cursor: pointer;
+    transition: background .2s, color .2s;
+  }
+  .send-again:hover { background: var(--ink); color: var(--paper); }
+
+  :focus-visible { outline: 2px solid var(--air-blue); outline-offset: 2px; }
+
+  @media (max-width: 480px) {
+    .inner { padding: 30px 22px 26px; }
+    h1 { font-size: 25px; max-width: 100%; }
+    .stamp { width: 50px; height: 62px; top: 22px; right: 20px; }
+    .stamp svg { width: 26px; height: 26px; }
+    .postmark { width: 74px; height: 74px; top: 18px; right: 16px; font-size: 8.5px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <div class="stripe-border"></div>
+  <div class="inner">
+    <div class="stamp" id="stamp">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="5" width="18" height="14" rx="1"/>
+        <path d="M3 6.5 12 13 21 6.5"/>
+      </svg>
+    </div>
+    <div class="postmark" id="postmark">
+      <span>SENT</span>
+      <span id="postmark-date">— — —</span>
+      <span>✓</span>
+    </div>
+
+    <div class="eyebrow">VIA AIR MAIL</div>
+    <h1>Get in touch.</h1>
+    <p class="sub">Drop a note below — questions, project ideas, or just a hello all land in the same place.</p>
+
+    <form id="contact-form" novalidate>
+      <div class="field" id="field-name">
+        <label for="f-name">Your name</label>
+        <input type="text" id="f-name" name="name" placeholder="Jordan Rivera" autocomplete="name" maxlength="80">
+        <span class="field-error" id="err-name"></span>
+      </div>
+
+      <div class="field" id="field-email">
+        <label for="f-email">Your email</label>
+        <input type="email" id="f-email" name="email" placeholder="jordan@email.com" autocomplete="email" maxlength="120">
+        <span class="field-error" id="err-email"></span>
+      </div>
+
+      <div class="field" id="field-message">
+        <label for="f-message">Message</label>
+        <textarea id="f-message" name="message" placeholder="What's on your mind?" maxlength="500"></textarea>
+        <span class="char-count" id="char-count">0 / 500</span>
+        <span class="field-error" id="err-message"></span>
+      </div>
+
+      <button type="submit" class="send-btn" id="send-btn">
+        <span id="send-btn-label">Send message</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2Z"/>
+        </svg>
+      </button>
+
+      <div class="form-footnote error-footnote" id="send-error">Couldn't send that — please check your connection and try again.</div>
+      <div class="form-footnote">Sent straight from this page to Laiba's inbox.</div>
+    </form>
+
+    <div class="success-view" id="success-view">
+      <div class="ok-mark">✓</div>
+      <h2>Message sent.</h2>
+      <p>Thanks for writing — I read every note and usually reply within a day or two.</p>
+      <button class="send-again" id="send-again-btn">Write another</button>
+    </div>
+  </div>
+  <div class="stripe-border"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const form = document.getElementById('contact-form');
+  const nameEl = document.getElementById('f-name');
+  const emailEl = document.getElementById('f-email');
+  const messageEl = document.getElementById('f-message');
+  const charCount = document.getElementById('char-count');
+  const sendBtn = document.getElementById('send-btn');
+  const sendBtnLabel = document.getElementById('send-btn-label');
+  const postmark = document.getElementById('postmark');
+  const postmarkDate = document.getElementById('postmark-date');
+  const successView = document.getElementById('success-view');
+  const sendAgainBtn = document.getElementById('send-again-btn');
+  const sendErrorEl = document.getElementById('send-error');
+
+  const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  function setError(fieldId, errId, message) {
+    const field = document.getElementById(fieldId);
+    const err = document.getElementById(errId);
+    if (message) {
+      field.classList.add('invalid');
+      err.textContent = message;
+      err.classList.add('show');
+    } else {
+      field.classList.remove('invalid');
+      err.textContent = '';
+      err.classList.remove('show');
+    }
+  }
+
+  function validateName() {
+    const v = nameEl.value.trim();
+    if (!v) { setError('field-name', 'err-name', 'Please enter your name.'); return false; }
+    if (v.length < 2) { setError('field-name', 'err-name', 'That name looks a bit short.'); return false; }
+    setError('field-name', 'err-name', '');
+    return true;
+  }
+  function validateEmail() {
+    const v = emailEl.value.trim();
+    if (!v) { setError('field-email', 'err-email', 'Please enter your email.'); return false; }
+    if (!EMAIL_RE.test(v)) { setError('field-email', 'err-email', "That email address doesn't look right."); return false; }
+    setError('field-email', 'err-email', '');
+    return true;
+  }
+  function validateMessage() {
+    const v = messageEl.value.trim();
+    if (!v) { setError('field-message', 'err-message', 'Please write a short message.'); return false; }
+    if (v.length < 10) { setError('field-message', 'err-message', 'A little more detail would help (min 10 characters).'); return false; }
+    setError('field-message', 'err-message', '');
+    return true;
+  }
+
+  nameEl.addEventListener('blur', validateName);
+  emailEl.addEventListener('blur', validateEmail);
+  messageEl.addEventListener('blur', validateMessage);
+  nameEl.addEventListener('input', () => { if (nameEl.closest('.field').classList.contains('invalid')) validateName(); });
+  emailEl.addEventListener('input', () => { if (emailEl.closest('.field').classList.contains('invalid')) validateEmail(); });
+  messageEl.addEventListener('input', () => { if (messageEl.closest('.field').classList.contains('invalid')) validateMessage(); });
+
+  messageEl.addEventListener('input', () => {
+    const len = messageEl.value.length;
+    charCount.textContent = len + ' / 500';
+    charCount.classList.toggle('warn', len > 460);
+  });
+
+  function shakeInvalidFields() {
+    document.querySelectorAll('.field.invalid').forEach(f => {
+      f.classList.remove('shake');
+      void f.offsetWidth;
+      f.classList.add('shake');
+    });
+  }
+
+  // ── Submit handling ──
+  // This demo simulates sending. To actually deliver messages, replace
+  // sendToServer() below with a real request — for example:
+  //
+  //   return fetch('https://your-backend.example.com/api/contact', {
+  //     method: 'POST',
+  //     headers: { 'Content-Type': 'application/json' },
+  //     body: JSON.stringify(data)
+  //   }).then(res => { if (!res.ok) throw new Error('Request failed'); });
+  //
+  // Any small backend works here — a Node/Express route, a Flask route,
+  // or a form-backend service like Formspree or EmailJS.
+  // Delivers straight to sheikh.laiba1042@gmail.com via FormSubmit (no backend needed).
+  // NOTE: FormSubmit requires a one-time confirmation — the very first message sent
+  // to a new address triggers a confirmation email instead of forwarding it. Click
+  // "Activate Form" in that email once, and every submission after that arrives normally.
+  function sendToServer(data) {
+    return fetch('https://formsubmit.co/ajax/sheikh.laiba1042@gmail.com', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        name: data.name,
+        email: data.email,
+        message: data.message,
+        _subject: 'New message from your contact form',
+        _template: 'table'
+      })
+    }).then(res => {
+      if (!res.ok) throw new Error('Request failed with status ' + res.status);
+      return res.json();
+    });
+  }
+
+  form.addEventListener('submit', e => {
+    e.preventDefault();
+    const nameOk = validateName();
+    const emailOk = validateEmail();
+    const messageOk = validateMessage();
+
+    if (!nameOk || !emailOk || !messageOk) {
+      shakeInvalidFields();
+      const firstInvalid = document.querySelector('.field.invalid input, .field.invalid textarea');
+      if (firstInvalid) firstInvalid.focus();
+      return;
+    }
+
+    sendBtn.disabled = true;
+    sendBtnLabel.textContent = 'Sending…';
+    sendBtn.classList.add('flying');
+    sendErrorEl.classList.remove('show');
+
+    const payload = {
+      name: nameEl.value.trim(),
+      email: emailEl.value.trim(),
+      message: messageEl.value.trim()
+    };
+
+    sendToServer(payload).then(() => {
+      const d = new Date();
+      const months = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+      postmarkDate.textContent = d.getDate() + ' ' + months[d.getMonth()] + ' ' + d.getFullYear();
+      postmark.classList.add('stamped');
+
+      setTimeout(() => {
+        form.style.display = 'none';
+        successView.classList.add('show');
+      }, 450);
+    }).catch((error) => {
+      sendBtn.disabled = false;
+      sendBtn.classList.remove('flying');
+      sendBtnLabel.textContent = 'Send message';
+      sendErrorEl.textContent = error && error.message ? error.message : 'Couldn\'t send that — please check your connection and try again.';
+      sendErrorEl.classList.add('show');
+    });
+  });
+
+  sendAgainBtn.addEventListener('click', () => {
+    form.reset();
+    charCount.textContent = '0 / 500';
+    charCount.classList.remove('warn');
+    ['field-name', 'field-email', 'field-message'].forEach(id => document.getElementById(id).classList.remove('invalid'));
+    ['err-name', 'err-email', 'err-message'].forEach(id => { document.getElementById(id).textContent = ''; document.getElementById(id).classList.remove('show'); });
+    sendBtn.disabled = false;
+    sendBtnLabel.textContent = 'Send message';
+    sendBtn.classList.remove('flying');
+    sendErrorEl.classList.remove('show');
+    postmark.classList.remove('stamped');
+    successView.classList.remove('show');
+    form.style.display = '';
+    nameEl.focus();
+  });
+})();
+</script>
+
+</body>
+</html>
