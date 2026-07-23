@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AlgoFlow — Live Demo</title>
+<style>
+  :root{
+    --bg:#0a0a0a; --bg-2:#111111; --bg-3:#1a1a1a;
+    --text:#f0ece3; --text-muted:#888880;
+    --accent:#c8a96e; --accent-2:#e8d5b0;
+    --border:rgba(255,255,255,0.08);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:'DM Mono',monospace; min-height:100vh;
+    padding:2rem 1.5rem;
+  }
+  a.back{color:var(--accent); text-decoration:none; font-size:0.85rem; display:inline-block; margin-bottom:1.5rem;}
+  a.back:hover{text-decoration:underline;}
+  header{max-width:900px; margin:0 auto 1.5rem;}
+  h1{font-family:Georgia,serif; font-weight:700; font-size:1.8rem; letter-spacing:-0.02em;}
+  h1 span{color:var(--accent);}
+  p.sub{color:var(--text-muted); font-size:0.85rem; margin-top:0.4rem;}
+  .panel{
+    max-width:900px; margin:0 auto; background:var(--bg-2);
+    border:1px solid var(--border); border-radius:16px; padding:1.5rem;
+  }
+  .controls{display:flex; flex-wrap:wrap; gap:0.8rem; align-items:center; margin-bottom:1.2rem;}
+  select, button{
+    background:var(--bg-3); color:var(--text); border:1px solid var(--border);
+    border-radius:8px; padding:0.55rem 0.9rem; font-family:'DM Mono',monospace; font-size:0.82rem; cursor:pointer;
+  }
+  button.primary{background:var(--accent); color:#0a0a0a; font-weight:700; border:none;}
+  button:disabled{opacity:0.4; cursor:not-allowed;}
+  label{font-size:0.78rem; color:var(--text-muted); display:flex; align-items:center; gap:0.5rem;}
+  input[type=range]{accent-color:var(--accent);}
+  .stats{display:flex; gap:1.5rem; margin-bottom:1rem; font-size:0.8rem; color:var(--text-muted);}
+  .stats b{color:var(--accent-2);}
+  .canvas-wrap{
+    height:320px; display:flex; align-items:flex-end; gap:3px;
+    background:var(--bg-3); border-radius:12px; padding:1rem; overflow:hidden;
+  }
+  .bar{
+    flex:1; background:linear-gradient(180deg,var(--accent-2),var(--accent));
+    border-radius:3px 3px 0 0; transition:height 0.08s linear, background 0.08s linear;
+    min-width:2px;
+  }
+  .bar.compare{background:#e76f51;}
+  .bar.swap{background:#4dd0e1;}
+  .bar.sorted{background:linear-gradient(180deg,#7fdba0,#3fae67);}
+  footer{max-width:900px; margin:1.2rem auto 0; color:var(--text-muted); font-size:0.75rem;}
+</style>
+</head>
+<body>
+  <header>
+    <a class="back" href="javascript:window.close()">← Close demo</a>
+    <h1>Algo<span>Flow</span> — Live Demo</h1>
+    <p class="sub">A real, working sorting-algorithm visualizer. Pick an algorithm, hit run, and watch it sort an array of random bars in the browser.</p>
+  </header>
+
+  <div class="panel">
+    <div class="controls">
+      <select id="algoSelect">
+        <option value="bubble">Bubble Sort</option>
+        <option value="selection">Selection Sort</option>
+        <option value="insertion">Insertion Sort</option>
+        <option value="quick">Quick Sort</option>
+        <option value="merge">Merge Sort</option>
+      </select>
+      <label>Size <input type="range" id="sizeRange" min="10" max="120" value="50"></label>
+      <label>Speed <input type="range" id="speedRange" min="1" max="100" value="60"></label>
+      <button id="shuffleBtn">🔀 Shuffle</button>
+      <button id="runBtn" class="primary">▶ Run</button>
+      <button id="stopBtn" disabled>⏹ Stop</button>
+    </div>
+    <div class="stats">
+      <span>Comparisons: <b id="compCount">0</b></span>
+      <span>Swaps: <b id="swapCount">0</b></span>
+      <span>Status: <b id="statusText">Idle</b></span>
+    </div>
+    <div class="canvas-wrap" id="canvas"></div>
+  </div>
+  <footer>NeuralForge, Sentinel Guard, and DataMesh have their own live demos too — this one runs real sorting logic, not a canned animation.</footer>
+
+<script>
+let array = [];
+let running = false;
+let stopFlag = false;
+let comparisons = 0, swaps = 0;
+
+const canvas = document.getElementById('canvas');
+const compEl = document.getElementById('compCount');
+const swapEl = document.getElementById('swapCount');
+const statusEl = document.getElementById('statusText');
+const sizeRange = document.getElementById('sizeRange');
+const speedRange = document.getElementById('speedRange');
+const runBtn = document.getElementById('runBtn');
+const stopBtn = document.getElementById('stopBtn');
+const shuffleBtn = document.getElementById('shuffleBtn');
+const algoSelect = document.getElementById('algoSelect');
+
+function genArray(){
+  const n = parseInt(sizeRange.value, 10);
+  array = Array.from({length:n}, () => Math.floor(Math.random()*280)+10);
+  comparisons = 0; swaps = 0;
+  compEl.textContent = 0; swapEl.textContent = 0;
+  statusEl.textContent = 'Idle';
+  render();
+}
+
+function render(highlight = {}){
+  canvas.innerHTML = '';
+  array.forEach((val, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.height = val + 'px';
+    if (highlight.sorted && highlight.sorted.has(i)) bar.classList.add('sorted');
+    else if (highlight.swap && highlight.swap.includes(i)) bar.classList.add('swap');
+    else if (highlight.compare && highlight.compare.includes(i)) bar.classList.add('compare');
+    canvas.appendChild(bar);
+  });
+}
+
+function sleep(ms){ return new Promise(res => setTimeout(res, ms)); }
+function delay(){
+  const speed = parseInt(speedRange.value, 10); // 1-100
+  return 210 - speed * 2; // faster slider -> shorter delay
+}
+
+async function bubbleSort(){
+  const n = array.length;
+  const sorted = new Set();
+  for (let i = 0; i < n; i++){
+    for (let j = 0; j < n - i - 1; j++){
+      if (stopFlag) return;
+      comparisons++; compEl.textContent = comparisons;
+      render({compare:[j, j+1], sorted});
+      await sleep(delay());
+      if (array[j] > array[j+1]){
+        [array[j], array[j+1]] = [array[j+1], array[j]];
+        swaps++; swapEl.textContent = swaps;
+        render({swap:[j, j+1], sorted});
+        await sleep(delay());
+      }
+    }
+    sorted.add(n - i - 1);
+  }
+  render({sorted:new Set(array.map((_,i)=>i))});
+}
+
+async function selectionSort(){
+  const n = array.length;
+  const sorted = new Set();
+  for (let i = 0; i < n; i++){
+    let minIdx = i;
+    for (let j = i+1; j < n; j++){
+      if (stopFlag) return;
+      comparisons++; compEl.textContent = comparisons;
+      render({compare:[minIdx, j], sorted});
+      await sleep(delay());
+      if (array[j] < array[minIdx]) minIdx = j;
+    }
+    if (minIdx !== i){
+      [array[i], array[minIdx]] = [array[minIdx], array[i]];
+      swaps++; swapEl.textContent = swaps;
+    }
+    sorted.add(i);
+    render({sorted});
+  }
+  render({sorted:new Set(array.map((_,i)=>i))});
+}
+
+async function insertionSort(){
+  const n = array.length;
+  for (let i = 1; i < n; i++){
+    let key = array[i];
+    let j = i - 1;
+    while (j >= 0 && array[j] > key){
+      if (stopFlag) return;
+      comparisons++; compEl.textContent = comparisons;
+      array[j+1] = array[j];
+      swaps++; swapEl.textContent = swaps;
+      render({compare:[j, j+1]});
+      await sleep(delay());
+      j--;
+    }
+    array[j+1] = key;
+    render();
+  }
+  render({sorted:new Set(array.map((_,i)=>i))});
+}
+
+async function quickSort(lo = 0, hi = array.length - 1){
+  if (lo >= hi){
+    if (lo === hi) render({sorted: new Set([lo])});
+    return;
+  }
+  if (stopFlag) return;
+  let pivot = array[hi], i = lo - 1;
+  for (let j = lo; j < hi; j++){
+    if (stopFlag) return;
+    comparisons++; compEl.textContent = comparisons;
+    render({compare:[j, hi]});
+    await sleep(delay());
+    if (array[j] < pivot){
+      i++;
+      [array[i], array[j]] = [array[j], array[i]];
+      swaps++; swapEl.textContent = swaps;
+      render({swap:[i, j]});
+      await sleep(delay());
+    }
+  }
+  [array[i+1], array[hi]] = [array[hi], array[i+1]];
+  swaps++; swapEl.textContent = swaps;
+  render({swap:[i+1, hi]});
+  await sleep(delay());
+  await quickSort(lo, i);
+  await quickSort(i+2, hi);
+  if (lo === 0 && hi === array.length - 1) render({sorted:new Set(array.map((_,i)=>i))});
+}
+
+async function mergeSort(lo = 0, hi = array.length - 1){
+  if (lo >= hi) return;
+  const mid = Math.floor((lo+hi)/2);
+  await mergeSort(lo, mid);
+  await mergeSort(mid+1, hi);
+  if (stopFlag) return;
+  const left = array.slice(lo, mid+1);
+  const right = array.slice(mid+1, hi+1);
+  let i=0, j=0, k=lo;
+  while (i < left.length && j < right.length){
+    if (stopFlag) return;
+    comparisons++; compEl.textContent = comparisons;
+    render({compare:[k]});
+    await sleep(delay());
+    if (left[i] <= right[j]) array[k++] = left[i++];
+    else array[k++] = right[j++];
+    swaps++; swapEl.textContent = swaps;
+    render({swap:[k-1]});
+  }
+  while (i < left.length){ array[k++] = left[i++]; render({swap:[k-1]}); await sleep(delay()); }
+  while (j < right.length){ array[k++] = right[j++]; render({swap:[k-1]}); await sleep(delay()); }
+  if (lo === 0 && hi === array.length - 1) render({sorted:new Set(array.map((_,i)=>i))});
+}
+
+async function run(){
+  running = true; stopFlag = false;
+  runBtn.disabled = true; shuffleBtn.disabled = true; sizeRange.disabled = true; algoSelect.disabled = true;
+  stopBtn.disabled = false;
+  statusEl.textContent = 'Sorting…';
+  const algo = algoSelect.value;
+  if (algo === 'bubble') await bubbleSort();
+  else if (algo === 'selection') await selectionSort();
+  else if (algo === 'insertion') await insertionSort();
+  else if (algo === 'quick') await quickSort();
+  else if (algo === 'merge') await mergeSort();
+  statusEl.textContent = stopFlag ? 'Stopped' : 'Sorted ✓';
+  running = false;
+  runBtn.disabled = false; shuffleBtn.disabled = false; sizeRange.disabled = false; algoSelect.disabled = false;
+  stopBtn.disabled = true;
+}
+
+runBtn.addEventListener('click', () => { if (!running) run(); });
+stopBtn.addEventListener('click', () => { stopFlag = true; });
+shuffleBtn.addEventListener('click', () => { if (!running) genArray(); });
+sizeRange.addEventListener('input', () => { if (!running) genArray(); });
+
+genArray();
+</script>
+</body>
+</html>

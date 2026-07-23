@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Message Sent — Laiba Altaf</title>
+<style>
+  :root{ --bg:#0a0a0a; --bg-2:#111111; --text:#f0ece3; --text-muted:#888880; --accent:#c8a96e; --border:rgba(255,255,255,0.08); }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'DM Mono',monospace; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:2rem; text-align:center;}
+  .card{max-width:460px; background:var(--bg-2); border:1px solid var(--border); border-radius:16px; padding:2.5rem 2rem;}
+  .check{font-size:2.5rem; margin-bottom:1rem;}
+  h1{font-family:Georgia,serif; font-size:1.6rem; color:var(--accent); margin-bottom:0.8rem;}
+  p{color:var(--text-muted); font-size:0.9rem; line-height:1.7; margin-bottom:1.6rem;}
+  a{display:inline-block; background:var(--accent); color:#0a0a0a; text-decoration:none; font-weight:700; padding:0.75rem 1.6rem; border-radius:8px; font-size:0.85rem;}
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="check">✓</div>
+    <h1>Message sent</h1>
+    <p>Thanks for reaching out — I'll get back to you within 24 hours.</p>
+    <a href="index.html#hero">← Back to the site</a>
+  </div>
+<script>
+  // Small self-contained success chime — no dependency on the main site's sound.js
+  (function () {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const notes = [523.25, 659.25, 783.99];
+      notes.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        const t0 = ctx.currentTime + i * 0.09;
+        osc.frequency.setValueAtTime(freq, t0);
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.06, t0 + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.2);
+        osc.connect(g).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.22);
+      });
+    } catch (e) { /* ignore — sound is a nice-to-have, not critical */ }
+  })();
+</script>
+
+</body>
+</html>

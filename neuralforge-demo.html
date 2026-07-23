@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>NeuralForge — Live Demo</title>
+<style>
+  :root{
+    --bg:#0a0a0a; --bg-2:#111111; --bg-3:#1a1a1a;
+    --text:#f0ece3; --text-muted:#888880;
+    --accent:#c8a96e; --accent-2:#e8d5b0;
+    --border:rgba(255,255,255,0.08);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'DM Mono',monospace; padding:2rem 1.5rem; min-height:100vh;}
+  a.back{color:var(--accent); text-decoration:none; font-size:0.85rem;}
+  a.back:hover{text-decoration:underline;}
+  header{max-width:960px; margin:0 auto 1.5rem;}
+  h1{font-family:Georgia,serif; font-size:1.8rem; letter-spacing:-0.02em;}
+  h1 span{color:var(--accent);}
+  p.sub{color:var(--text-muted); font-size:0.85rem; margin-top:0.4rem;}
+  .grid{max-width:960px; margin:0 auto; display:grid; grid-template-columns:1fr 1fr; gap:1.5rem;}
+  @media(max-width:800px){.grid{grid-template-columns:1fr;}}
+  .panel{background:var(--bg-2); border:1px solid var(--border); border-radius:16px; padding:1.5rem;}
+  .panel h3{font-size:0.9rem; color:var(--accent-2); margin-bottom:0.9rem; font-weight:400; text-transform:uppercase; letter-spacing:0.08em;}
+  .controls{display:flex; flex-wrap:wrap; gap:0.7rem; align-items:center; margin-bottom:1rem;}
+  select, button{background:var(--bg-3); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:0.5rem 0.85rem; font-family:'DM Mono',monospace; font-size:0.8rem; cursor:pointer;}
+  button.primary{background:var(--accent); color:#0a0a0a; font-weight:700; border:none;}
+  button:disabled{opacity:0.4; cursor:not-allowed;}
+  label{font-size:0.76rem; color:var(--text-muted); display:flex; align-items:center; gap:0.5rem;}
+  input[type=range]{accent-color:var(--accent);}
+  canvas{width:100%; display:block; border-radius:10px; background:var(--bg-3);}
+  .stats{display:flex; gap:1.3rem; font-size:0.78rem; color:var(--text-muted); margin-top:0.9rem; flex-wrap:wrap;}
+  .stats b{color:var(--accent-2);}
+  footer{max-width:960px; margin:1.2rem auto 0; color:var(--text-muted); font-size:0.75rem;}
+</style>
+</head>
+<body>
+  <header>
+    <a class="back" href="javascript:window.close()">← Close demo</a>
+    <h1>Neural<span>Forge</span> — Live Demo</h1>
+    <p class="sub">A tiny neural network (2→4→1) learning the XOR function with real backpropagation, running entirely in your browser. Watch the loss drop and the decision boundary form as it trains.</p>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>Training</h3>
+      <div class="controls">
+        <label>Learning rate <input type="range" id="lrRange" min="1" max="100" value="50"></label>
+        <button id="trainBtn" class="primary">▶ Train</button>
+        <button id="resetBtn">↺ Reset</button>
+      </div>
+      <canvas id="lossChart" height="220"></canvas>
+      <div class="stats">
+        <span>Epoch: <b id="epochNum">0</b></span>
+        <span>Loss: <b id="lossNum">–</b></span>
+        <span>Accuracy: <b id="accNum">–</b></span>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Decision Boundary</h3>
+      <canvas id="boundary" height="220"></canvas>
+      <div class="stats"><span>Dataset: XOR — the network must learn a non-linear boundary to solve it.</span></div>
+    </div>
+  </div>
+  <footer>This is a genuine feedforward network trained with gradient descent — not a pre-baked animation. Refresh and hit Train again to see it converge differently each run.</footer>
+
+<script>
+// ---- Tiny neural net: 2 inputs -> 4 hidden (tanh) -> 1 output (sigmoid) ----
+function randArr(n, m){ return Array.from({length:n}, () => Array.from({length:m}, () => (Math.random()*2-1)*0.9)); }
+
+let W1, b1, W2, b2;
+function initNet(){
+  W1 = randArr(4, 2); b1 = [0,0,0,0];
+  W2 = randArr(1, 4); b2 = [0];
+}
+initNet();
+
+const X = [[0,0],[0,1],[1,0],[1,1]];
+const Y = [0,1,1,0];
+
+function tanh(x){ return Math.tanh(x); }
+function dtanh(y){ return 1 - y*y; }
+function sigmoid(x){ return 1/(1+Math.exp(-x)); }
+
+function forward(x){
+  const h = W1.map((w,i) => tanh(w[0]*x[0] + w[1]*x[1] + b1[i]));
+  const outRaw = W2[0].reduce((s,w,i) => s + w*h[i], 0) + b2[0];
+  const out = sigmoid(outRaw);
+  return { h, out };
+}
+
+function trainStep(lr){
+  let totalLoss = 0;
+  const gW1 = randArr(4,2).map(r=>r.map(()=>0));
+  const gb1 = [0,0,0,0];
+  const gW2 = [[0,0,0,0]];
+  let gb2 = 0;
+
+  for (let n = 0; n < X.length; n++){
+    const x = X[n], y = Y[n];
+    const { h, out } = forward(x);
+    const err = out - y;
+    totalLoss += err*err;
+
+    const dOut = err * out * (1-out); // dLoss/dOutRaw
+    for (let i = 0; i < 4; i++) gW2[0][i] += dOut * h[i];
+    gb2 += dOut;
+
+    for (let i = 0; i < 4; i++){
+      const dh = dOut * W2[0][i] * dtanh(h[i]);
+      gW1[i][0] += dh * x[0];
+      gW1[i][1] += dh * x[1];
+      gb1[i] += dh;
+    }
+  }
+  const m = X.length;
+  for (let i = 0; i < 4; i++){
+    W1[i][0] -= lr * gW1[i][0]/m;
+    W1[i][1] -= lr * gW1[i][1]/m;
+    b1[i] -= lr * gb1[i]/m;
+    W2[0][i] -= lr * gW2[0][i]/m;
+  }
+  b2[0] -= lr * gb2/m;
+  return totalLoss/m;
+}
+
+// ---- UI wiring ----
+const lossCanvas = document.getElementById('lossChart');
+const boundaryCanvas = document.getElementById('boundary');
+const lctx = lossCanvas.getContext('2d');
+const bctx = boundaryCanvas.getContext('2d');
+const epochEl = document.getElementById('epochNum');
+const lossEl = document.getElementById('lossNum');
+const accEl = document.getElementById('accNum');
+const trainBtn = document.getElementById('trainBtn');
+const resetBtn = document.getElementById('resetBtn');
+const lrRange = document.getElementById('lrRange');
+
+function fitCanvas(c){
+  const ratio = window.devicePixelRatio || 1;
+  const w = c.clientWidth || 400;
+  c.width = w * ratio; c.height = 220 * ratio;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(ratio,0,0,ratio,0,0);
+}
+fitCanvas(lossCanvas); fitCanvas(boundaryCanvas);
+
+let lossHistory = [];
+let epoch = 0;
+let training = false;
+
+function drawLossChart(){
+  const w = lossCanvas.clientWidth, h = 220;
+  lctx.clearRect(0,0,w,h);
+  lctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  lctx.beginPath();
+  for (let i=1;i<4;i++){ lctx.moveTo(0, h*i/4); lctx.lineTo(w, h*i/4); }
+  lctx.stroke();
+  if (lossHistory.length < 2) return;
+  const maxLoss = Math.max(...lossHistory, 0.3);
+  lctx.strokeStyle = '#c8a96e';
+  lctx.lineWidth = 2;
+  lctx.beginPath();
+  lossHistory.forEach((l, i) => {
+    const x = (i/(lossHistory.length-1)) * w;
+    const y = h - (l/maxLoss) * (h-10) - 5;
+    i === 0 ? lctx.moveTo(x,y) : lctx.lineTo(x,y);
+  });
+  lctx.stroke();
+}
+
+function drawBoundary(){
+  const w = boundaryCanvas.clientWidth, h = 220;
+  const res = 26;
+  for (let i=0;i<res;i++){
+    for (let j=0;j<res;j++){
+      const x0 = i/res, x1 = j/res;
+      const { out } = forward([x0, x1]);
+      const c = Math.floor(out*255);
+      bctx.fillStyle = `rgb(${255-c}, ${Math.floor(c*0.7+40)}, ${Math.floor((255-c)*0.5+40)})`;
+      bctx.fillRect(i*(w/res), h - (j+1)*(h/res), w/res+1, h/res+1);
+    }
+  }
+  X.forEach((x, idx) => {
+    bctx.beginPath();
+    bctx.arc(x[0]*w, h - x[1]*h, 6, 0, Math.PI*2);
+    bctx.fillStyle = Y[idx] === 1 ? '#0a0a0a' : '#f0ece3';
+    bctx.fill();
+    bctx.strokeStyle = '#c8a96e'; bctx.lineWidth = 2; bctx.stroke();
+  });
+}
+
+function currentAccuracy(){
+  let correct = 0;
+  X.forEach((x, i) => { if ((forward(x).out > 0.5 ? 1:0) === Y[i]) correct++; });
+  return correct / X.length;
+}
+
+function trainLoop(){
+  if (!training) return;
+  const lr = parseInt(lrRange.value,10) / 10;
+  const loss = trainStep(lr);
+  epoch++;
+  lossHistory.push(loss);
+  if (lossHistory.length > 300) lossHistory.shift();
+  epochEl.textContent = epoch;
+  lossEl.textContent = loss.toFixed(4);
+  accEl.textContent = Math.round(currentAccuracy()*100) + '%';
+  drawLossChart(); drawBoundary();
+  if (epoch < 4000 && loss > 0.01) requestAnimationFrame(trainLoop);
+  else { training = false; trainBtn.textContent = '▶ Train'; }
+}
+
+trainBtn.addEventListener('click', () => {
+  training = !training;
+  trainBtn.textContent = training ? '⏸ Pause' : '▶ Train';
+  if (training) requestAnimationFrame(trainLoop);
+});
+resetBtn.addEventListener('click', () => {
+  training = false; trainBtn.textContent = '▶ Train';
+  initNet(); epoch = 0; lossHistory = [];
+  epochEl.textContent = 0; lossEl.textContent = '–'; accEl.textContent = '–';
+  drawLossChart(); drawBoundary();
+});
+
+drawBoundary();
+</script>
+</body>
+</html>

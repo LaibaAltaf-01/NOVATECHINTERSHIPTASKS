@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Sentinel Guard — Live Demo</title>
+<style>
+  :root{
+    --bg:#0a0a0a; --bg-2:#111111; --bg-3:#1a1a1a;
+    --text:#f0ece3; --text-muted:#888880;
+    --accent:#c8a96e; --accent-2:#e8d5b0; --danger:#e76f51; --ok:#4dd08a;
+    --border:rgba(255,255,255,0.08);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'DM Mono',monospace; padding:2rem 1.5rem; min-height:100vh;}
+  a.back{color:var(--accent); text-decoration:none; font-size:0.85rem;}
+  a.back:hover{text-decoration:underline;}
+  header{max-width:1000px; margin:0 auto 1.5rem;}
+  h1{font-family:Georgia,serif; font-size:1.8rem; letter-spacing:-0.02em;}
+  h1 span{color:var(--accent);}
+  p.sub{color:var(--text-muted); font-size:0.85rem; margin-top:0.4rem;}
+  .grid{max-width:1000px; margin:0 auto; display:grid; grid-template-columns:1.3fr 1fr; gap:1.5rem;}
+  @media(max-width:850px){.grid{grid-template-columns:1fr;}}
+  .panel{background:var(--bg-2); border:1px solid var(--border); border-radius:16px; padding:1.5rem;}
+  .panel h3{font-size:0.9rem; color:var(--accent-2); margin-bottom:0.9rem; font-weight:400; text-transform:uppercase; letter-spacing:0.08em;}
+  .controls{display:flex; flex-wrap:wrap; gap:0.7rem; align-items:center; margin-bottom:1rem;}
+  button, select{background:var(--bg-3); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:0.5rem 0.85rem; font-family:'DM Mono',monospace; font-size:0.8rem; cursor:pointer;}
+  button.primary{background:var(--accent); color:#0a0a0a; font-weight:700; border:none;}
+  button.danger-btn{background:var(--danger); color:#fff; border:none;}
+  canvas{width:100%; display:block; border-radius:10px; background:var(--bg-3);}
+  .stats{display:flex; gap:1.3rem; font-size:0.78rem; color:var(--text-muted); margin-top:0.9rem; flex-wrap:wrap;}
+  .stats b{color:var(--accent-2);}
+  .status-badge{display:inline-flex; align-items:center; gap:0.4rem; font-size:0.75rem; padding:0.3rem 0.7rem; border-radius:20px; background:rgba(77,208,138,0.12); color:var(--ok); border:1px solid rgba(77,208,138,0.3);}
+  .status-badge.alert{background:rgba(231,111,81,0.15); color:var(--danger); border-color:rgba(231,111,81,0.4);}
+  .dot{width:7px; height:7px; border-radius:50%; background:currentColor;}
+  .log{max-height:340px; overflow-y:auto; font-size:0.76rem;}
+  .log-entry{padding:0.55rem 0.7rem; border-radius:8px; margin-bottom:0.5rem; background:var(--bg-3); border:1px solid var(--border); display:flex; justify-content:space-between; gap:0.6rem;}
+  .log-entry.threat{border-color:rgba(231,111,81,0.5); background:rgba(231,111,81,0.08);}
+  .log-entry .ip{color:var(--accent-2);}
+  .log-entry .tag{font-size:0.68rem; padding:0.15rem 0.5rem; border-radius:10px; background:rgba(255,255,255,0.06); color:var(--text-muted); height:fit-content;}
+  .log-entry.threat .tag{background:rgba(231,111,81,0.25); color:#ffb3a0;}
+  footer{max-width:1000px; margin:1.2rem auto 0; color:var(--text-muted); font-size:0.75rem;}
+</style>
+</head>
+<body>
+  <header>
+    <a class="back" href="javascript:window.close()">← Close demo</a>
+    <h1>Sentinel <span>Guard</span> — Live Demo</h1>
+    <p class="sub">Simulated packet traffic streams in; a real rolling z-score model flags statistically anomalous spikes as potential intrusions — the same core idea real anomaly-detection systems use.</p>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <div class="controls">
+        <span class="status-badge" id="statusBadge"><span class="dot"></span> Monitoring</span>
+        <button id="toggleBtn" class="primary">⏸ Pause</button>
+        <button id="stormBtn" class="danger-btn">⚡ Simulate Attack Burst</button>
+      </div>
+      <h3>Traffic Volume (packets/sec)</h3>
+      <canvas id="trafficChart" height="220"></canvas>
+      <div class="stats">
+        <span>Mean: <b id="meanVal">–</b></span>
+        <span>Std Dev: <b id="stdVal">–</b></span>
+        <span>Threats detected: <b id="threatCount">0</b></span>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Live Event Log</h3>
+      <div class="log" id="logList"></div>
+    </div>
+  </div>
+  <footer>Detection rule: any packet-rate sample more than 2.75 standard deviations above the rolling mean of the last 40 samples is flagged. This computation runs live in your browser on the simulated stream.</footer>
+
+<script>
+const trafficCanvas = document.getElementById('trafficChart');
+const tctx = trafficCanvas.getContext('2d');
+function fitCanvas(c){ const r = window.devicePixelRatio||1; const w=c.clientWidth||400; c.width=w*r; c.height=220*r; c.getContext('2d').setTransform(r,0,0,r,0,0); }
+fitCanvas(trafficCanvas);
+
+const logList = document.getElementById('logList');
+const meanVal = document.getElementById('meanVal');
+const stdVal = document.getElementById('stdVal');
+const threatCountEl = document.getElementById('threatCount');
+const statusBadge = document.getElementById('statusBadge');
+const toggleBtn = document.getElementById('toggleBtn');
+const stormBtn = document.getElementById('stormBtn');
+
+let history = [];
+let threatCount = 0;
+let running = true;
+let attackMode = 0; // frames remaining of simulated burst
+
+function randomIp(){
+  return `${Math.floor(Math.random()*223)+1}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}.${Math.floor(Math.random()*255)}`;
+}
+const protocols = ['TCP','UDP','ICMP','HTTPS'];
+
+function sampleRate(){
+  let base = 40 + Math.sin(Date.now()/4000)*10 + (Math.random()*8-4);
+  if (attackMode > 0){ base += 60 + Math.random()*40; attackMode--; }
+  return Math.max(1, Math.round(base));
+}
+
+function mean(arr){ return arr.reduce((a,b)=>a+b,0)/arr.length; }
+function stddev(arr, m){ return Math.sqrt(arr.reduce((s,x)=>s+(x-m)**2,0)/arr.length); }
+
+function addLog(rate, isThreat){
+  const entry = document.createElement('div');
+  entry.className = 'log-entry' + (isThreat ? ' threat' : '');
+  const ip = randomIp();
+  const proto = protocols[Math.floor(Math.random()*protocols.length)];
+  entry.innerHTML = `<span><span class="ip">${ip}</span> · ${proto} · ${rate} pkt/s</span><span class="tag">${isThreat ? 'ANOMALY' : 'normal'}</span>`;
+  logList.prepend(entry);
+  while (logList.children.length > 40) logList.removeChild(logList.lastChild);
+}
+
+let threatFlags = [];
+
+function tick(){
+  if (!running) return;
+  const rate = sampleRate();
+  const win = history.slice(-40);
+  let isThreat = false;
+  if (win.length >= 10){
+    const m = mean(win);
+    const sd = stddev(win, m) || 1;
+    meanVal.textContent = m.toFixed(1);
+    stdVal.textContent = sd.toFixed(1);
+    if (rate > m + 2.75*sd) isThreat = true;
+  }
+  history.push(rate);
+  threatFlags.push(isThreat);
+  if (history.length > 80){ history.shift(); threatFlags.shift(); }
+  if (isThreat){ threatCount++; threatCountEl.textContent = threatCount; }
+  addLog(rate, isThreat);
+  drawChart();
+  statusBadge.classList.toggle('alert', isThreat);
+  statusBadge.innerHTML = isThreat ? '<span class="dot"></span> Threat Detected' : '<span class="dot"></span> Monitoring';
+}
+
+function drawChart(){
+  const w = trafficCanvas.clientWidth, h = 220;
+  tctx.clearRect(0,0,w,h);
+  tctx.strokeStyle = 'rgba(255,255,255,0.08)';
+  tctx.beginPath();
+  for (let i=1;i<4;i++){ tctx.moveTo(0,h*i/4); tctx.lineTo(w,h*i/4); }
+  tctx.stroke();
+  if (history.length < 2) return;
+  const maxV = Math.max(...history, 60);
+  tctx.strokeStyle = '#c8a96e';
+  tctx.lineWidth = 2;
+  tctx.beginPath();
+  history.forEach((v,i) => {
+    const x = (i/(history.length-1))*w;
+    const y = h - (v/maxV)*(h-15) - 8;
+    i===0 ? tctx.moveTo(x,y) : tctx.lineTo(x,y);
+  });
+  tctx.stroke();
+  history.forEach((v,i) => {
+    if (threatFlags[i]){
+      const x = (i/(history.length-1))*w;
+      const y = h - (v/maxV)*(h-15) - 8;
+      tctx.fillStyle = '#e76f51';
+      tctx.beginPath(); tctx.arc(x,y,4,0,Math.PI*2); tctx.fill();
+    }
+  });
+}
+
+setInterval(tick, 550);
+
+toggleBtn.addEventListener('click', () => {
+  running = !running;
+  toggleBtn.textContent = running ? '⏸ Pause' : '▶ Resume';
+});
+stormBtn.addEventListener('click', () => { attackMode = 6; });
+</script>
+</body>
+</html>

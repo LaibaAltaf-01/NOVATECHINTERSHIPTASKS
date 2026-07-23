@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>DataMesh — Live Demo</title>
+<style>
+  :root{
+    --bg:#0a0a0a; --bg-2:#111111; --bg-3:#1a1a1a;
+    --text:#f0ece3; --text-muted:#888880;
+    --accent:#c8a96e; --accent-2:#e8d5b0;
+    --border:rgba(255,255,255,0.08);
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'DM Mono',monospace; padding:2rem 1.5rem; min-height:100vh;}
+  a.back{color:var(--accent); text-decoration:none; font-size:0.85rem;}
+  a.back:hover{text-decoration:underline;}
+  header{max-width:1000px; margin:0 auto 1.5rem;}
+  h1{font-family:Georgia,serif; font-size:1.8rem; letter-spacing:-0.02em;}
+  h1 span{color:var(--accent);}
+  p.sub{color:var(--text-muted); font-size:0.85rem; margin-top:0.4rem;}
+  .grid{max-width:1000px; margin:0 auto; display:grid; grid-template-columns:1fr; gap:1.5rem;}
+  .panel{background:var(--bg-2); border:1px solid var(--border); border-radius:16px; padding:1.5rem;}
+  .panel h3{font-size:0.9rem; color:var(--accent-2); margin-bottom:0.9rem; font-weight:400; text-transform:uppercase; letter-spacing:0.08em;}
+  .controls{display:flex; flex-wrap:wrap; gap:0.7rem; align-items:center; margin-bottom:1rem;}
+  select, button, input{background:var(--bg-3); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:0.5rem 0.85rem; font-family:'DM Mono',monospace; font-size:0.8rem;}
+  button{cursor:pointer;}
+  button.primary{background:var(--accent); color:#0a0a0a; font-weight:700; border:none;}
+  input{min-width:140px;}
+  .shards{display:grid; grid-template-columns:repeat(4,1fr); gap:0.8rem; margin-bottom:1.3rem;}
+  .shard{background:var(--bg-3); border:1px solid var(--border); border-radius:10px; padding:0.8rem; text-align:center; transition:all 0.25s;}
+  .shard.active{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent); background:rgba(200,169,110,0.08);}
+  .shard .label{font-size:0.7rem; color:var(--text-muted); text-transform:uppercase; letter-spacing:0.06em;}
+  .shard .count{font-size:1.5rem; color:var(--accent-2); font-family:Georgia,serif; margin-top:0.2rem;}
+  table{width:100%; border-collapse:collapse; font-size:0.78rem;}
+  th{text-align:left; color:var(--text-muted); font-weight:400; padding:0.5rem 0.7rem; border-bottom:1px solid var(--border); text-transform:uppercase; font-size:0.68rem; letter-spacing:0.06em;}
+  td{padding:0.5rem 0.7rem; border-bottom:1px solid var(--border);}
+  tr:hover td{background:rgba(255,255,255,0.02);}
+  .shard-tag{font-size:0.68rem; padding:0.1rem 0.5rem; border-radius:8px; background:rgba(200,169,110,0.15); color:var(--accent-2);}
+  .stats{display:flex; gap:1.3rem; font-size:0.78rem; color:var(--text-muted); margin-bottom:0.8rem; flex-wrap:wrap;}
+  .stats b{color:var(--accent-2);}
+  footer{max-width:1000px; margin:1.2rem auto 0; color:var(--text-muted); font-size:0.75rem;}
+</style>
+</head>
+<body>
+  <header>
+    <a class="back" href="javascript:window.close()">← Close demo</a>
+    <h1>Data<span>Mesh</span> — Live Demo</h1>
+    <p class="sub">A working mini query engine over a simulated distributed dataset. Filter live and watch which shard each row is actually hash-routed to — real client-side query + partitioning logic.</p>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <h3>Cluster Shards</h3>
+      <div class="shards" id="shardGrid"></div>
+
+      <div class="controls">
+        <select id="regionFilter"><option value="">All regions</option></select>
+        <select id="statusFilter">
+          <option value="">All statuses</option>
+          <option value="active">active</option>
+          <option value="pending">pending</option>
+          <option value="failed">failed</option>
+        </select>
+        <input type="number" id="minLatency" placeholder="min latency (ms)">
+        <button id="runQueryBtn" class="primary">▶ Run Query</button>
+        <button id="resetQueryBtn">↺ Reset</button>
+      </div>
+      <div class="stats">
+        <span>Rows returned: <b id="rowCount">–</b></span>
+        <span>Query time: <b id="queryTime">–</b></span>
+        <span>Shards touched: <b id="shardsTouched">–</b></span>
+      </div>
+      <table>
+        <thead>
+          <tr><th>ID</th><th>Region</th><th>Status</th><th>Latency (ms)</th><th>Shard</th></tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+  <footer>Dataset is generated client-side (2,000 synthetic records). Each row is routed to one of 4 shards via a real hash of its ID, mirroring how a distributed system like this would partition data.</footer>
+
+<script>
+// ---- Generate a synthetic distributed dataset ----
+const regions = ['us-east','us-west','eu-central','ap-south','sa-east'];
+const statuses = ['active','pending','failed'];
+const N = 2000;
+const dataset = [];
+for (let i = 0; i < N; i++){
+  dataset.push({
+    id: 'rec-' + (10000 + i),
+    region: regions[Math.floor(Math.random()*regions.length)],
+    status: statuses[Math.floor(Math.random()*(Math.random()<0.7?1:3))] || 'active',
+    latency: Math.floor(Math.random()*Math.random()*400) + 5
+  });
+}
+
+// simple deterministic hash for shard routing
+function hashShard(id, shardCount){
+  let h = 0;
+  for (let i = 0; i < id.length; i++){ h = (h*31 + id.charCodeAt(i)) >>> 0; }
+  return h % shardCount;
+}
+const SHARD_COUNT = 4;
+dataset.forEach(row => { row.shard = hashShard(row.id, SHARD_COUNT); });
+
+// populate region filter
+const regionFilter = document.getElementById('regionFilter');
+regions.forEach(r => {
+  const opt = document.createElement('option');
+  opt.value = r; opt.textContent = r;
+  regionFilter.appendChild(opt);
+});
+
+const shardGrid = document.getElementById('shardGrid');
+function renderShardCounts(touchedShards = null){
+  shardGrid.innerHTML = '';
+  for (let s = 0; s < SHARD_COUNT; s++){
+    const count = dataset.filter(r => r.shard === s).length;
+    const div = document.createElement('div');
+    div.className = 'shard' + (touchedShards && touchedShards.has(s) ? ' active' : '');
+    div.innerHTML = `<div class="label">Shard ${s}</div><div class="count">${count}</div>`;
+    shardGrid.appendChild(div);
+  }
+}
+renderShardCounts();
+
+const resultsBody = document.getElementById('resultsBody');
+const rowCountEl = document.getElementById('rowCount');
+const queryTimeEl = document.getElementById('queryTime');
+const shardsTouchedEl = document.getElementById('shardsTouched');
+const statusFilter = document.getElementById('statusFilter');
+const minLatencyInput = document.getElementById('minLatency');
+
+function runQuery(){
+  const t0 = performance.now();
+  const region = regionFilter.value;
+  const status = statusFilter.value;
+  const minLat = minLatencyInput.value ? parseInt(minLatencyInput.value, 10) : null;
+
+  const results = dataset.filter(row => {
+    if (region && row.region !== region) return false;
+    if (status && row.status !== status) return false;
+    if (minLat !== null && row.latency < minLat) return false;
+    return true;
+  });
+
+  const t1 = performance.now();
+  const touchedShards = new Set(results.map(r => r.shard));
+
+  resultsBody.innerHTML = '';
+  results.slice(0, 100).forEach(row => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${row.id}</td><td>${row.region}</td><td>${row.status}</td><td>${row.latency}</td><td><span class="shard-tag">shard ${row.shard}</span></td>`;
+    resultsBody.appendChild(tr);
+  });
+
+  rowCountEl.textContent = results.length + (results.length > 100 ? ' (showing 100)' : '');
+  queryTimeEl.textContent = (t1-t0).toFixed(2) + ' ms';
+  shardsTouchedEl.textContent = touchedShards.size + ' / ' + SHARD_COUNT;
+  renderShardCounts(touchedShards);
+}
+
+document.getElementById('runQueryBtn').addEventListener('click', runQuery);
+document.getElementById('resetQueryBtn').addEventListener('click', () => {
+  regionFilter.value = ''; statusFilter.value = ''; minLatencyInput.value = '';
+  resultsBody.innerHTML = '';
+  rowCountEl.textContent = '–'; queryTimeEl.textContent = '–'; shardsTouchedEl.textContent = '–';
+  renderShardCounts();
+});
+
+runQuery();
+</script>
+</body>
+</html>

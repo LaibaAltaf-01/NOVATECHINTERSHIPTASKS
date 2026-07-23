@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Activate Contact Form — One-Time Setup</title>
+<style>
+  :root{ --bg:#0a0a0a; --bg-2:#111111; --text:#f0ece3; --text-muted:#888880; --accent:#c8a96e; --border:rgba(255,255,255,0.08); }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{background:var(--bg); color:var(--text); font-family:'DM Mono',monospace; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:2rem;}
+  .card{max-width:520px; background:var(--bg-2); border:1px solid var(--border); border-radius:16px; padding:2rem;}
+  h1{font-family:Georgia,serif; font-size:1.5rem; color:var(--accent); margin-bottom:1rem;}
+  p{color:var(--text-muted); font-size:0.9rem; line-height:1.7; margin-bottom:1rem;}
+  ol{color:var(--text-muted); font-size:0.9rem; line-height:1.9; margin:0 0 1.3rem 1.2rem;}
+  ol b{color:var(--text);}
+  button{width:100%; background:var(--accent); color:#0a0a0a; border:none; border-radius:8px; padding:0.85rem; font-family:'DM Mono',monospace; font-weight:700; font-size:0.9rem; cursor:pointer;}
+  .note{font-size:0.78rem; color:var(--text-muted); margin-top:1rem;}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>One-time contact form setup</h1>
+    <p>Your real contact form uses AJAX so visitors never leave the page — but FormSubmit needs one plain, full-page submission the very first time to send a confirmation email. This page does exactly that, once.</p>
+    <ol>
+      <li>Click the button below.</li>
+      <li>You'll land on FormSubmit's confirmation page — that's expected.</li>
+      <li>Check <b>sheikh.laiba1042@gmail.com</b> for an email from FormSubmit and click the confirm link inside it.</li>
+      <li>Done — your real contact form on the site will now deliver messages normally.</li>
+    </ol>
+    <form action="https://formsubmit.co/sheikh.laiba1042@gmail.com" method="POST">
+      <input type="hidden" name="name" value="Activation" />
+      <input type="hidden" name="email" value="sheikh.laiba1042@gmail.com" />
+      <input type="hidden" name="subject" value="Activation" />
+      <input type="hidden" name="message" value="This is a one-time setup submission to activate the contact form. You can ignore this message." />
+      <input type="hidden" name="_subject" value="Portfolio contact form — activation" />
+      <button type="submit">Activate Contact Form →</button>
+    </form>
+    <p class="note">You only need to do this once. After confirming, delete this file — it's just a setup helper, not part of the live site.</p>
+  </div>
+</body>
+</html>
