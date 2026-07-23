@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Departure — Countdown</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Archivo:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board-bg: #14171c;
+    --panel: #262a32;
+    --panel-edge: #32363f;
+    --amber: #ffc04d;
+    --amber-dim: #8a5f1c;
+    --teal: #3fc9a6;
+    --ink: #e6e9ee;
+    --ink-dim: #7a8090;
+    --hairline: #34383f;
+    --radius: 8px;
+  }
+
+  *{ box-sizing: border-box; }
+
+  html, body{
+    margin:0;
+    min-height:100%;
+    background: var(--board-bg);
+    background-image:
+      radial-gradient(ellipse at top, rgba(63,201,166,0.07), transparent 60%),
+      radial-gradient(ellipse at bottom, rgba(255,192,77,0.05), transparent 55%);
+    color: var(--ink);
+    font-family: 'Archivo', sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 32px 16px;
+  }
+
+  .wrap{
+    width: 100%;
+    max-width: 880px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap: 22px;
+  }
+
+  .eyebrow{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color: var(--teal);
+    font-size: 12px;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .eyebrow::before, .eyebrow::after{
+    content:"";
+    width: 26px;
+    height:1px;
+    background: var(--hairline);
+  }
+
+  h1{
+    margin:0;
+    font-size: clamp(20px, 4vw, 30px);
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-align:center;
+    color: var(--ink);
+  }
+  h1 span{ color: var(--amber); }
+
+  .target-line{
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    color: var(--ink-dim);
+    text-align:center;
+  }
+
+  .hint{
+    font-size: 11px;
+    color: var(--ink-dim);
+    text-align:center;
+    letter-spacing: 0.02em;
+  }
+  .hint b{ color: var(--teal); font-weight: 600; }
+
+  /* ---------- Split-flap board ---------- */
+  .board{
+    display:flex;
+    align-items:flex-start;
+    gap: clamp(8px, 2.4vw, 20px);
+    padding: 22px clamp(12px, 3vw, 28px);
+    background: linear-gradient(180deg, #1c2027, #14171c);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04);
+  }
+
+  .unit{
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap: 4px;
+    border-radius: 10px;
+    padding: 4px 4px 8px;
+    transition: background 0.15s ease;
+  }
+  .unit.editable{ cursor: ns-resize; touch-action: none; }
+  .unit.editable:hover, .unit.editable.dragging{
+    background: rgba(63,201,166,0.06);
+  }
+
+  .step{
+    width: 100%;
+    height: 14px;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: none;
+    border: none;
+    color: var(--ink-dim);
+    font-size: 9px;
+    line-height: 1;
+    padding: 0;
+    cursor: pointer;
+    opacity: 0.25;
+    transition: opacity 0.15s ease, color 0.15s ease;
+  }
+  .unit.editable:hover .step, .unit.editable.dragging .step{ opacity: 1; }
+  .step:hover{ color: var(--teal); }
+  .step:focus{ outline: 2px solid var(--teal); outline-offset: 1px; opacity: 1; }
+
+  .digits{
+    display:flex;
+    gap: 5px;
+  }
+
+  .unit-label{
+    font-size: 10px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    font-weight: 600;
+    margin-top: 2px;
+  }
+
+  .colon{
+    align-self: center;
+    color: var(--amber-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(20px, 5vw, 34px);
+    font-weight: 700;
+    padding-top: 14px;
+    padding-bottom: 24px;
+    user-select: none;
+  }
+
+  /* Single-layer flip digit: one face, one text node, no overlap glitches */
+  .flip{
+    position: relative;
+    width: clamp(36px, 8.4vw, 58px);
+    height: clamp(52px, 11.5vw, 82px);
+    perspective: 260px;
+  }
+
+  .flip .face{
+    position:absolute;
+    inset:0;
+    background: var(--panel);
+    border: 1px solid var(--panel-edge);
+    border-radius: var(--radius);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: clamp(26px, 6.4vw, 46px);
+    color: var(--amber);
+    text-shadow: 0 0 14px rgba(255,192,77,0.35);
+    backface-visibility: hidden;
+    transform-origin: center center;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06), inset 0 -10px 14px rgba(0,0,0,0.25);
+    user-select: none;
+  }
+
+  .flip .face::after{
+    content:"";
+    position:absolute;
+    left: 6px; right: 6px;
+    top: calc(50% - 0.5px);
+    height: 1px;
+    background: rgba(0,0,0,0.45);
+    pointer-events:none;
+  }
+
+  @keyframes flipDown{
+    0%   { transform: rotateX(0deg); }
+    49%  { transform: rotateX(-90deg); }
+    50%  { transform: rotateX(90deg); }
+    100% { transform: rotateX(0deg); }
+  }
+  .flip .face.flipping{
+    animation: flipDown 0.42s ease-in-out;
+  }
+
+  /* ---------- controls ---------- */
+  .toolbar{
+    display:flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content:center;
+  }
+  .sound-toggle{
+    display:flex;
+    align-items:center;
+    gap: 8px;
+    background: transparent;
+    border: 1px solid var(--hairline);
+    color: var(--ink-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 7px 14px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .sound-toggle:hover{ color: var(--teal); border-color: var(--teal); }
+  .sound-toggle:focus{ outline: 2px solid var(--teal); outline-offset: 2px; }
+  .sound-toggle.on{ color: var(--teal); border-color: var(--teal); }
+
+  .panel{
+    width:100%;
+    display:flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items:flex-end;
+    justify-content:center;
+    padding: 16px 18px;
+    background: rgba(38,42,50,0.5);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+  }
+  .panel label{
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--ink-dim);
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+  }
+  .panel input[type="date"], .panel input[type="time"], .panel input[type="text"]{
+    font-family: 'Space Mono', monospace;
+    background: #14171c;
+    border: 1px solid var(--hairline);
+    color: var(--ink);
+    padding: 9px 10px;
+    border-radius: 6px;
+    font-size: 13px;
+    color-scheme: dark;
+  }
+  .panel input[type="text"]{ width: 140px; font-family: 'Archivo', sans-serif; }
+  .panel input:focus, .panel button:focus{
+    outline: 2px solid var(--teal);
+    outline-offset: 2px;
+  }
+  .panel button{
+    font-family: 'Archivo', sans-serif;
+    font-weight: 600;
+    font-size: 13px;
+    background: var(--teal);
+    color: #0d1210;
+    border: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: transform 0.15s ease, filter 0.15s ease;
+  }
+  .panel button:hover{ filter: brightness(1.08); transform: translateY(-1px); }
+  .panel button:active{ transform: translateY(0); }
+
+  .presets{
+    display:flex;
+    gap:8px;
+    flex-wrap:wrap;
+    justify-content:center;
+  }
+  .presets button{
+    background: transparent;
+    border: 1px solid var(--hairline);
+    color: var(--ink-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    padding: 7px 12px;
+    border-radius: 20px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .presets button:hover{ color: var(--amber); border-color: var(--amber-dim); }
+  .presets button:focus{ outline: 2px solid var(--teal); outline-offset: 2px; }
+
+  .status{
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    min-height: 16px;
+  }
+
+  .arrived{
+    font-size: clamp(22px, 5vw, 34px);
+    font-weight: 700;
+    color: var(--amber);
+    text-align:center;
+    letter-spacing: 0.02em;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .flip .face.flipping{ animation: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <div class="eyebrow">Now boarding</div>
+  <h1>Countdown to <span id="eventLabel">your moment</span></h1>
+  <div class="target-line" id="targetLine">— set a destination below —</div>
+
+  <div class="board" id="board" aria-live="off">
+    <div class="unit editable" id="unit-days" data-unit="days" title="Drag up/down or scroll to adjust days">
+      <button class="step" data-unit="days" data-dir="1" aria-label="Increase days">▲</button>
+      <div class="digits" id="days"></div>
+      <button class="step" data-unit="days" data-dir="-1" aria-label="Decrease days">▼</button>
+      <div class="unit-label">Days</div>
+    </div>
+    <div class="colon">:</div>
+    <div class="unit editable" id="unit-hours" data-unit="hours" title="Drag up/down or scroll to adjust hours">
+      <button class="step" data-unit="hours" data-dir="1" aria-label="Increase hours">▲</button>
+      <div class="digits" id="hours"></div>
+      <button class="step" data-unit="hours" data-dir="-1" aria-label="Decrease hours">▼</button>
+      <div class="unit-label">Hours</div>
+    </div>
+    <div class="colon">:</div>
+    <div class="unit editable" id="unit-minutes" data-unit="minutes" title="Drag up/down or scroll to adjust minutes">
+      <button class="step" data-unit="minutes" data-dir="1" aria-label="Increase minutes">▲</button>
+      <div class="digits" id="minutes"></div>
+      <button class="step" data-unit="minutes" data-dir="-1" aria-label="Decrease minutes">▼</button>
+      <div class="unit-label">Minutes</div>
+    </div>
+    <div class="colon">:</div>
+    <div class="unit editable" id="unit-seconds" data-unit="seconds" title="Drag up/down or scroll to adjust seconds">
+      <button class="step" data-unit="seconds" data-dir="1" aria-label="Increase seconds">▲</button>
+      <div class="digits" id="seconds"></div>
+      <button class="step" data-unit="seconds" data-dir="-1" aria-label="Decrease seconds">▼</button>
+      <div class="unit-label">Seconds</div>
+    </div>
+  </div>
+
+  <div class="hint"><b>Click + drag</b> up/down, <b>scroll</b>, or use the arrows on any number to adjust it directly.</div>
+
+  <div class="toolbar">
+    <button class="sound-toggle" id="soundToggle">🔈 Tick sound: off</button>
+  </div>
+
+  <div class="panel">
+    <label>Date
+      <input type="date" id="dateInput">
+    </label>
+    <label>Time
+      <input type="time" id="timeInput">
+    </label>
+    <label>Label
+      <input type="text" id="labelInput" placeholder="e.g. Launch">
+    </label>
+    <button id="setBtn">Set countdown</button>
+  </div>
+
+  <div class="presets">
+    <button data-preset="24h">+24 hours</button>
+    <button data-preset="week">+7 days</button>
+    <button data-preset="newyear">Next New Year</button>
+  </div>
+
+  <div class="status" id="status"></div>
+</div>
+
+<script>
+(function(){
+  const boardEl = document.getElementById('board');
+  const containers = {
+    days: document.getElementById('days'),
+    hours: document.getElementById('hours'),
+    minutes: document.getElementById('minutes'),
+    seconds: document.getElementById('seconds')
+  };
+  const eventLabelEl = document.getElementById('eventLabel');
+  const targetLineEl = document.getElementById('targetLine');
+  const statusEl = document.getElementById('status');
+  const dateInput = document.getElementById('dateInput');
+  const timeInput = document.getElementById('timeInput');
+  const labelInput = document.getElementById('labelInput');
+  const soundToggle = document.getElementById('soundToggle');
+
+  const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // ---- Single-layer flip digit: one face, one text node, no overlap glitches ----
+  function createFlipDigit(){
+    const el = document.createElement('div');
+    el.className = 'flip';
+    const face = document.createElement('div');
+    face.className = 'face';
+    face.textContent = '0';
+    el.appendChild(face);
+    return { root: el, face, current: '0', timer: null };
+  }
+
+  function setDigitInitial(d, value){
+    d.face.textContent = value;
+    d.current = value;
+  }
+
+  function updateDigit(d, value){
+    if (d.current === value) return;
+    d.current = value;
+
+    if (prefersReducedMotion){
+      d.face.textContent = value;
+      return;
+    }
+
+    d.face.classList.remove('flipping');
+    void d.face.offsetWidth; // restart animation
+    d.face.classList.add('flipping');
+
+    clearTimeout(d.timer);
+    d.timer = setTimeout(() => {
+      d.face.textContent = value;
+    }, 210); // half of the 0.42s animation, when the face is edge-on and invisible
+  }
+
+  function buildUnit(container, digitCount){
+    container.innerHTML = '';
+    const digits = [];
+    for (let i = 0; i < digitCount; i++){
+      const d = createFlipDigit();
+      setDigitInitial(d, '0');
+      container.appendChild(d.root);
+      digits.push(d);
+    }
+    return digits;
+  }
+
+  const unitDigits = {
+    days: buildUnit(containers.days, 3),
+    hours: buildUnit(containers.hours, 2),
+    minutes: buildUnit(containers.minutes, 2),
+    seconds: buildUnit(containers.seconds, 2)
+  };
+
+  function paintUnit(digits, numberStr){
+    const padded = numberStr.padStart(digits.length, '0').slice(-digits.length);
+    for (let i = 0; i < digits.length; i++){
+      updateDigit(digits[i], padded[i]);
+    }
+  }
+
+  // ---- Tick sound (Web Audio, synthesized — no external files) ----
+  let audioCtx = null;
+  let soundOn = false;
+  let tickToggleFlag = false;
+
+  function ensureAudio(){
+    if (!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    return audioCtx;
+  }
+
+  function playTick(accent){
+    if (!soundOn) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = accent ? 1900 : 1500;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(0.16, t + 0.004);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 0.06);
+  }
+
+  soundToggle.addEventListener('click', () => {
+    soundOn = !soundOn;
+    if (soundOn) ensureAudio();
+    soundToggle.textContent = soundOn ? '🔊 Tick sound: on' : '🔈 Tick sound: off';
+    soundToggle.classList.toggle('on', soundOn);
+  });
+
+  // ---- Countdown logic ----
+  let targetDate = null;
+  let timerId = null;
+
+  function fmtTargetLine(dt){
+    const opts = { weekday:'short', year:'numeric', month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' };
+    return dt.toLocaleString(undefined, opts);
+  }
+
+  function syncInputsFromTarget(){
+    if (!targetDate) return;
+    dateInput.value = targetDate.toISOString().slice(0,10);
+    timeInput.value = targetDate.toTimeString().slice(0,5);
+    targetLineEl.textContent = 'Target — ' + fmtTargetLine(targetDate);
+  }
+
+  function clearArrivedUI(){
+    const existingArrived = document.querySelector('.arrived');
+    if (existingArrived) existingArrived.remove();
+    statusEl.textContent = '';
+  }
+
+  function setTarget(dt, label){
+    targetDate = dt;
+    eventLabelEl.textContent = label && label.trim() ? label.trim() : 'your moment';
+    syncInputsFromTarget();
+    clearArrivedUI();
+    boardEl.style.display = 'flex';
+    render();
+  }
+
+  function render(){
+    if (!targetDate) return;
+    const now = new Date();
+    let diff = Math.max(0, targetDate.getTime() - now.getTime());
+
+    const totalSeconds = Math.floor(diff / 1000);
+    const days = Math.floor(totalSeconds / 86400);
+    const hours = Math.floor((totalSeconds % 86400) / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+
+    paintUnit(unitDigits.days, String(days));
+    paintUnit(unitDigits.hours, String(hours));
+    paintUnit(unitDigits.minutes, String(minutes));
+    paintUnit(unitDigits.seconds, String(seconds));
+
+    return diff;
+  }
+
+  function tick(){
+    const diff = render();
+    tickToggleFlag = !tickToggleFlag;
+    playTick(tickToggleFlag);
+
+    if (diff <= 0){
+      clearInterval(timerId);
+      timerId = null;
+      statusEl.textContent = 'Arrived.';
+      statusEl.style.color = 'var(--amber)';
+      const arrived = document.createElement('div');
+      arrived.className = 'arrived';
+      arrived.textContent = (eventLabelEl.textContent || 'It') + ' has arrived.';
+      boardEl.insertAdjacentElement('afterend', arrived);
+    }
+  }
+
+  function startTimer(){
+    if (timerId) clearInterval(timerId);
+    timerId = setInterval(tick, 1000);
+  }
+
+  function readInputsAsDate(){
+    const dateVal = dateInput.value;
+    const timeVal = timeInput.value || '00:00';
+    if (!dateVal) return null;
+    const dt = new Date(`${dateVal}T${timeVal}:00`);
+    if (isNaN(dt.getTime())) return null;
+    return dt;
+  }
+
+  document.getElementById('setBtn').addEventListener('click', () => {
+    const dt = readInputsAsDate();
+    if (!dt){
+      statusEl.textContent = 'Pick a valid date first.';
+      statusEl.style.color = '#e2664a';
+      return;
+    }
+    statusEl.style.color = 'var(--teal)';
+    setTarget(dt, labelInput.value);
+    startTimer();
+  });
+
+  document.querySelectorAll('.presets button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const kind = btn.dataset.preset;
+      const now = new Date();
+      let dt, label;
+      if (kind === '24h'){
+        dt = new Date(now.getTime() + 24*3600*1000);
+        label = '24 hours from now';
+      } else if (kind === 'week'){
+        dt = new Date(now.getTime() + 7*86400*1000);
+        label = 'next week';
+      } else { // newyear
+        dt = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+        label = 'New Year';
+      }
+      dateInput.value = dt.toISOString().slice(0,10);
+      timeInput.value = dt.toTimeString().slice(0,5);
+      labelInput.value = label;
+      statusEl.style.color = 'var(--teal)';
+      setTarget(dt, label);
+      startTimer();
+    });
+  });
+
+  // ---- Click / drag / scroll / arrow-button adjustment on each unit ----
+  const MS_PER_UNIT = { days: 86400000, hours: 3600000, minutes: 60000, seconds: 1000 };
+  const PIXELS_PER_STEP = 12; // vertical drag distance per +/-1 change
+
+  function adjustUnit(key, delta){
+    if (!targetDate || delta === 0) return;
+    const wasArrived = timerId === null;
+    targetDate = new Date(targetDate.getTime() + delta * MS_PER_UNIT[key]);
+    syncInputsFromTarget();
+    const diff = render();
+    if (diff > 0 && wasArrived){
+      clearArrivedUI();
+      startTimer();
+    }
+  }
+
+  document.querySelectorAll('.unit.editable').forEach(unitEl => {
+    const key = unitEl.dataset.unit;
+    let dragging = false;
+    let startY = 0;
+    let accumulated = 0;
+
+    unitEl.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('.step')) return; // let button handler run
+      dragging = true;
+      startY = e.clientY;
+      accumulated = 0;
+      unitEl.classList.add('dragging');
+      unitEl.setPointerCapture(e.pointerId);
+    });
+
+    unitEl.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dy = startY - e.clientY; // moving up = increase
+      accumulated += dy;
+      startY = e.clientY;
+      while (Math.abs(accumulated) >= PIXELS_PER_STEP){
+        const step = accumulated > 0 ? 1 : -1;
+        adjustUnit(key, step);
+        accumulated -= step * PIXELS_PER_STEP;
+      }
+    });
+
+    function endDrag(e){
+      if (!dragging) return;
+      dragging = false;
+      unitEl.classList.remove('dragging');
+      try { unitEl.releasePointerCapture(e.pointerId); } catch(err){}
+    }
+    unitEl.addEventListener('pointerup', endDrag);
+    unitEl.addEventListener('pointercancel', endDrag);
+
+    unitEl.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      adjustUnit(key, e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+  });
+
+  document.querySelectorAll('.step').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      adjustUnit(btn.dataset.unit, parseInt(btn.dataset.dir, 10));
+    });
+  });
+
+  // Default on load: 24 hours from now
+  (function initDefault(){
+    const now = new Date();
+    const dt = new Date(now.getTime() + 24*3600*1000);
+    dateInput.value = dt.toISOString().slice(0,10);
+    timeInput.value = dt.toTimeString().slice(0,5);
+    labelInput.value = 'Launch';
+    setTarget(dt, 'Launch');
+    startTimer();
+  })();
+})();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NovaStack Weather</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <h1>NovaStack Weather</h1>
+        <div class="controls">
+          <input id="cityInput" type="text" placeholder="Search for a city" />
+          <button id="searchBtn">Search</button>
+          <button id="locationBtn" class="secondary">Use My Location</button>
+        </div>
+      </header>
+
+      <main>
+        <section class="card">
+          <div class="status" id="status">Loading weather...</div>
+          <div class="city" id="cityName">—</div>
+          <div class="temp" id="temperature">--°C</div>
+          <div class="description" id="description">Waiting for data</div>
+
+          <div class="weather-scene" id="weatherScene">
+            <div class="sky"></div>
+            <div class="sun" id="sun"></div>
+            <div class="rain" id="rain"></div>
+            <div class="snow" id="snow"></div>
+            <div class="clouds"></div>
+            <div class="frog" id="frog">🐸</div>
+            <div class="umbrella" id="umbrella">☔</div>
+            <div class="coat" id="coat">🧥</div>
+          </div>
+
+          <div class="details">
+            <div>
+              <span>Humidity</span>
+              <strong id="humidity">--%</strong>
+            </div>
+            <div>
+              <span>Wind</span>
+              <strong id="wind">-- km/h</strong>
+            </div>
+            <div>
+              <span>Feels like</span>
+              <strong id="feelsLike">--°C</strong>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
